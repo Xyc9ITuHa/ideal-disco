@@ -1,82 +1,74 @@
-import logging
-import tkinter as tk
+from fastapi import FastAPI, Request, Form
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
+from controller.app_controller import AppController
+import uvicorn
 
-from iot.devices import SmartSpeakerDevice
-from iot.service import IOTService
-from message.helper import Message as Msg
-from network.connection import Connection
+# Create FastAPI app
+app = FastAPI(title="SmartApp IoT System")
 
-OFF_TEXT = "Speaker OFF"
-ON_TEXT = "Speaker ON"
-STATUS_UPDATE_TEXT = "Status Update"
+#  Load HTML templates (for dashboard)
+templates = Jinja2Templates(directory="web/templates")
 
+#  Mount static files (CSS, images, etc.)
+app.mount("/static", StaticFiles(directory="web/static"), name="static")
 
-class SmartApp(tk.Tk):
-    def __init__(self) -> None:
-        super().__init__()
-        self.title("Smart App")
-        self.geometry("400x250+300+300")
-        self.speaker_on = False
+#  Initialize our main application controller
+controller = AppController()
 
-        # create a IOT service
-        self.service = IOTService()
+#  Main dashboard page
+@app.get("/", response_class=HTMLResponse)
+async def read_root(request: Request):
+    """
+    Show the main dashboard with all device statuses.
+    """
+    status = controller.get_all_status()
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "devices": status}
+    )
 
-        # create the smart speaker
-        smart_speaker = SmartSpeakerDevice()
-        self.speaker_id = self.service.register_device(smart_speaker)
+#  Toggle Smart Speaker power
+@app.post("/toggle_speaker")
+async def toggle_speaker(request: Request):
+    speaker_status = controller.toggle_speaker()
+    status = controller.get_all_status()
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "devices": status, "updated_device": speaker_status}
+    )
 
-        self.create_ui()
+#  Toggle Smart Light power
+@app.post("/toggle_light")
+async def toggle_light(request: Request):
+    light_status = controller.toggle_light()
+    status = controller.get_all_status()
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "devices": status, "updated_device": light_status}
+    )
 
-    def create_ui(self) -> None:
-        self.toggle_button = tk.Button(
-            self, text=OFF_TEXT, width=10, command=self.toggle
-        )
-        self.get_status_button = tk.Button(
-            self, text=STATUS_UPDATE_TEXT, width=10, command=self.display_status
-        )
-        self.status_label = tk.Label(self, text="")
-        self.toggle_button.pack()
-        self.get_status_button.pack()
-        self.status_label.pack()
+#  Set Smart Speaker volume
+@app.post("/set_volume")
+async def set_volume(request: Request, volume: int = Form(...)):
+    controller.set_speaker_volume(volume)
+    status = controller.get_all_status()
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "devices": status}
+    )
 
-    def toggle(self) -> None:
-        logging.info(f"Toggle speaker {self.speaker_id} with status {self.speaker_on}")
+#  Set Smart Light brightness
+@app.post("/set_brightness")
+async def set_brightness(request: Request, brightness: int = Form(...)):
+    controller.set_light_brightness(brightness)
+    status = controller.get_all_status()
+    return templates.TemplateResponse(
+        "index.html",
+        {"request": request, "devices": status}
+    )
 
-        self.speaker_on = not self.speaker_on
-        self.toggle_button.config(text=ON_TEXT if self.speaker_on else OFF_TEXT)
-
-        # create a connection to the smart speaker
-        speaker_ip, speaker_port = self.service.get_device(
-            self.speaker_id
-        ).connection_info()
-        speaker_connection = Connection(speaker_ip, speaker_port)
-
-        # construct a message
-        message = Msg(
-            "SERVER", self.speaker_id, "switch_on" if self.speaker_on else "switch_off"
-        )
-
-        # send the message
-        speaker_connection.connect()
-        speaker_connection.send(message.b64)
-        speaker_connection.disconnect()
-
-        logging.info(f"Speaker {self.speaker_id} status: {self.speaker_on}")
-
-    def display_status(self) -> None:
-        logging.info(f"Display status for IOT devices.")
-        status = ""
-        for device_id, device in self.service.devices().items():
-            status += f"{device_id}: {device.status_update()}"
-        self.status_label.config(text=status)
-        logging.info(f"Status: {status}")
-
-
-def main():
-    logging.basicConfig(level=logging.INFO)
-    app = SmartApp()
-    app.mainloop()
-
-
+#  Entry point
 if __name__ == "__main__":
-    main()
+    uvicorn.run(app, host="127.0.0.1", port=8000)

@@ -1,61 +1,60 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
     <title>SmartApp IoT Dashboard</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <header>
-        <h1>🏠 SmartApp IoT Dashboard</h1>
-    </header>
+    <div class="container">
+        <h1> SmartApp Control Center</h1>
+        
+        <div class="device-grid">
+            {% for device in devices %}
+            <div class="device-card {{ 'offline' if device.error else '' }}">
+                <h2>{{ device.device_id }}</h2>
+                <p class="status">Type: {{ device.type }}</p>
+                <p class="connection">{{ device.connection }}</p>
 
-    <main>
-        <section class="devices">
-            {% if devices %}
-                {% for device in devices %}
-                <div class="device-card">
-                    <h2>{{ device.type | replace('_', ' ') | title }}</h2>
-                    <p><strong>ID:</strong> {{ device.device_id }}</p>
-                    <p><strong>Connection:</strong> {{ device.connection }}</p>
-
-                    {% if device.type == "smart_speaker" %}
-                        <p>Status: {{ "ON" if device.is_on else "OFF" }}</p>
-                        <form action="/toggle_speaker" method="post">
-                            <button type="submit" class="btn">
-                                {{ "Turn Off" if device.is_on else "Turn On" }}
-                            </button>
-                        </form>
+                {% if device.error %}
+                    <p class="error">⚠️ {{ device.error }}</p>
+                {% else %}
+                    <!-- Controls for Speaker -->
+                    {% if device.type == 'smart_speaker' %}
+                        <p>Status: <b>{{ 'ON' if device.is_on else 'OFF' }}</b></p>
                         <p>Volume: {{ device.volume }}%</p>
-
-                    {% elif device.type == "smart_light" %}
-                        <p>Status: {{ "ON" if device.is_on else "OFF" }}</p>
-                        <form action="/toggle_light" method="post">
-                            <button type="submit" class="btn">
-                                {{ "Turn Off" if device.is_on else "Turn On" }}
+                        <form action="/toggle_speaker" method="post">
+                            <button class="{{ 'btn-off' if device.is_on else 'btn-on' }}">
+                                {{ 'Turn OFF' if device.is_on else 'Turn ON' }}
                             </button>
                         </form>
+                        <form action="/set_volume" method="post" class="slider-form">
+                            <input type="range" name="volume" min="0" max="100" value="{{ device.volume }}" onchange="this.form.submit()">
+                        </form>
+
+                    <!-- Controls for Light -->
+                    {% elif device.type == 'smart_light' %}
+                        <p>Status: <b>{{ 'ON' if device.is_on else 'OFF' }}</b></p>
                         <p>Brightness: {{ device.brightness }}%</p>
-
-                    {% elif device.type == "smart_curtains" %}
-                        <p>Status: {{ "OPEN" if device.is_open else "CLOSED" }}</p>
-                        <form action="/toggle_curtains" method="post">
-                            <button type="submit" class="btn">
-                                {{ "Close" if device.is_open else "Open" }}
+                        <form action="/toggle_light" method="post">
+                            <button class="{{ 'btn-off' if device.is_on else 'btn-on' }}">
+                                {{ 'Turn OFF' if device.is_on else 'Turn ON' }}
                             </button>
                         </form>
-                        <p>Position: {{ device.position }}%</p>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            {% else %}
-                <p>No devices found.</p>
-            {% endif %}
-        </section>
-    </main>
+                        <form action="/set_brightness" method="post" class="slider-form">
+                            <input type="range" name="brightness" min="0" max="100" value="{{ device.brightness }}" onchange="this.form.submit()">
+                        </form>
 
-    <footer>
-        <p>© 2025 SmartApp IoT — Microservices Demo</p>
-    </footer>
+                    <!-- Controls for Curtains (Your Assignment) -->
+                    {% elif device.type == 'smart_curtains' %}
+                        <p>Status: <b>{{ 'OPEN' if device.is_open else 'CLOSED' }}</b></p>
+                        <p>Position: {{ device.position }}%</p>
+                       
+                        <button disabled>Controls not implemented in main.py yet</button>
+                    {% endif %}
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
 </body>
 </html>
